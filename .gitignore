@@ -1,10 +1,23 @@
+# Dependencies and generated output
 node_modules/
+dist/
+coverage/
+.vite/
+.vite-temp/
+
+# Local environment settings and credentials
 .env
-.env.test
+.env.*
+!.env.example
+!.env.*.example
 
+# Local logs and editor/OS files
+*.log
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
 
-**/test/
-**/tests/
-**/__tests__/
-*.test.js
-*.spec.js
+# npm output from the root, which has no package.json
+/package-lock.json
