@@ -1,4 +1,6 @@
 import { pool } from '../config/db.js';
+import { assetCategoryKey, canonicalAssetCategory } from '../domain/asset-category.js';
+import { incrementAssetSerial, MAX_ASSET_SERIAL_LENGTH } from '../domain/asset-serial.js';
 import { AssetStatus } from '../domain/asset-status.js';
 import { validateAssetTransition } from './asset-lifecycle.js';
 import { ServiceError } from './service-error.js';
@@ -59,6 +61,10 @@ async function withTransaction(work, employeeId = null) {
   }
 }
 
+function formatAsset(asset) {
+  return { ...asset, category: canonicalAssetCategory(asset.category) ?? asset.category };
+}
+
 async function findAsset(id, connection = pool, lock = false) {
   const sql = `SELECT ${assetColumns} FROM assets WHERE id = ?`;
   const [[asset]] = await connection.execute(lock ? `${sql} FOR UPDATE` : sql, [id]);
@@ -67,7 +73,7 @@ async function findAsset(id, connection = pool, lock = false) {
     throw new ServiceError('NOT_FOUND', `Asset ${id} was not found.`);
   }
 
-  return asset;
+  return formatAsset(asset);
 }
 
 async function recordHistory(connection, { assetId, employeeId, eventType, fromStatus, toStatus, notes }) {
@@ -80,33 +86,23 @@ async function recordHistory(connection, { assetId, employeeId, eventType, fromS
 
 function throwAssetWriteError(error) {
   if (error.code === 'ER_DUP_ENTRY') {
-    throw new ServiceError('CONFLICT', 'An asset with this serial number already exists.');
+    throw new ServiceError('DUPLICATE_SERIAL', 'An asset with this serial number already exists.');
   }
 
   throw error;
 }
 
 export async function listAssets({ status, category }) {
-  const filters = [];
-  const values = [];
-
-  if (status !== undefined) {
-    filters.push('status = ?');
-    values.push(status);
-  }
-
-  if (category !== undefined) {
-    filters.push('category = ?');
-    values.push(category);
-  }
-
-  const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
+  const statusFilter = status ? 'WHERE status = ?' : '';
   const [assets] = await pool.execute(
-    `SELECT ${assetColumns} FROM assets ${where} ORDER BY id`,
-    values,
+    `SELECT ${assetColumns} FROM assets ${statusFilter} ORDER BY id`,
+    status ? [status] : [],
   );
 
-  return assets;
+  if (category === undefined) return assets.map(formatAsset);
+
+  const categoryKey = assetCategoryKey(category);
+  return assets.filter((asset) => assetCategoryKey(asset.category) === categoryKey).map(formatAsset);
 }
 
 export async function getAsset(id) {
@@ -137,6 +133,26 @@ export async function createAsset({ serial_number, name, category }) {
   }
 }
 
+export async function duplicateAsset(id) {
+  const source = await findAsset(id);
+  const { name } = source;
+  const category = canonicalAssetCategory(source.category) ?? 'Other';
+  let serialNumber = incrementAssetSerial(source.serial_number);
+
+  while ([...serialNumber].length <= MAX_ASSET_SERIAL_LENGTH) {
+    try {
+      return await createAsset({ serial_number: serialNumber, name, category });
+    } catch (error) {
+      if (!(error instanceof ServiceError) || error.code !== 'DUPLICATE_SERIAL') throw error;
+
+      // Let the unique index arbitrate collisions, including simultaneous requests.
+      serialNumber = incrementAssetSerial(serialNumber);
+    }
+  }
+
+  throw new ServiceError('CONFLICT', 'The next serial number would exceed 128 characters.');
+}
+
 export async function updateAsset(id, { serial_number, name, category }) {
   try {
     return await withTransaction(async (connection) => {
@@ -165,14 +181,16 @@ async function checkAssignee(connection, asset, employeeId, confirmed) {
 
   if (confirmed) return;
 
-  const [[existing]] = await connection.execute(
-    `SELECT name, serial_number
+  // Apply the same category rules to rows saved before validation was introduced.
+  const [assignedAssets] = await connection.execute(
+    `SELECT name, serial_number, category
      FROM assets
-     WHERE assigned_employee_id = ? AND status = ? AND category = ?
-     ORDER BY id
-     LIMIT 1`,
-    [employeeId, AssetStatus.ASSIGNED, asset.category],
+     WHERE assigned_employee_id = ? AND status = ?
+     ORDER BY id`,
+    [employeeId, AssetStatus.ASSIGNED],
   );
+  const categoryKey = assetCategoryKey(asset.category);
+  const existing = assignedAssets.find((assigned) => assetCategoryKey(assigned.category) === categoryKey);
 
   if (existing) {
     throw new ServiceError(

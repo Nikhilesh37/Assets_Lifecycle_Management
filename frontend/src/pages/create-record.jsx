@@ -1,4 +1,5 @@
-﻿import { Box, UsersRound } from 'lucide-react';
+﻿import { useEffect, useState } from 'react';
+import { Box, UsersRound } from 'lucide-react';
 import { AssetStatusBadge } from '@/components/asset-status-badge';
 import { CreateRecordForm } from '@/components/create-record-form';
 import { PageHeading } from '@/components/page-heading';
@@ -38,14 +39,47 @@ function FormAside({ title, icon: Icon, children }) {
 }
 
 export function CreateAssetPage({ onCreated }) {
+  const [categories, setCategories] = useState([]);
+  const [categoryError, setCategoryError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    api.listAssetCategories(controller.signal).then(
+      (options) => { if (!controller.signal.aborted) setCategories(options); },
+      (error) => { if (!controller.signal.aborted) setCategoryError(error); },
+    );
+
+    return () => controller.abort();
+  }, [attempt]);
+
+  function retryCategories() {
+    setCategoryError(null);
+    setAttempt((current) => current + 1);
+  }
+
+  const fields = assetFields.map((field) => field.key === 'category' ? { ...field, options: categories } : field);
+
   return (
     <>
       <PageHeading title="Create Asset" description="Register equipment before assigning it to an employee." />
+      {!categories.length && (
+        <div className="mb-4 text-sm text-muted-foreground">
+          {categoryError ? (
+            <p role="alert">
+              Could not load asset categories.{' '}
+              <button type="button" className="font-semibold underline" onClick={retryCategories}>Try again</button>
+            </p>
+          ) : <p role="status">Loading asset categories...</p>}
+        </div>
+      )}
       <div className="grid max-w-5xl items-start gap-5 md:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <CreateRecordForm
           title="Asset details"
           noun="Asset"
-          fields={assetFields}
+          fields={fields}
+          disabled={categories.length === 0}
           validate={(form) => {
             const { asset, errors } = prepareAsset(form);
             return { values: asset, errors };

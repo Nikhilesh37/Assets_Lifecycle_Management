@@ -1,10 +1,12 @@
 import { LoaderCircle, PackageOpen, Search, TriangleAlert } from 'lucide-react';
 import { AssetRowActions } from '@/components/asset-row-actions';
 import { AssetStatusBadge } from '@/components/asset-status-badge';
+import { ListPagination } from '@/components/list-pagination';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { usePagination } from '@/hooks/use-pagination';
 import { assetStatuses } from '@/utils/assets';
 import { cn } from '@/utils/cn';
 
@@ -127,7 +129,7 @@ function InventoryMessage({ total, loading, error, onRetry }) {
   );
 }
 
-function AssetRows({ assets, employeeNames, onAssetAction }) {
+function AssetRows({ assets, employeeNames, onAssetAction, onDuplicate }) {
   return (
     <TableBody>
       {assets.map((asset) => (
@@ -144,7 +146,7 @@ function AssetRows({ assets, employeeNames, onAssetAction }) {
             <Assignee id={asset.assigned_employee_id} employeeNames={employeeNames} />
           </TableCell>
           <TableCell className="pr-6 text-right">
-            <AssetRowActions asset={asset} onSelect={onAssetAction} />
+            <AssetRowActions asset={asset} onSelect={onAssetAction} onDuplicate={onDuplicate} />
           </TableCell>
         </TableRow>
       ))}
@@ -153,9 +155,10 @@ function AssetRows({ assets, employeeNames, onAssetAction }) {
 }
 
 export function AssetTable({
-  assets, total, loading, error, employeeError, employeeNames, filters, categories, onFilter, onClear, onRetry, onRetryEmployees, onAssetAction,
+  assets, total, loading, error, employeeError, employeeNames, filters, categories, onFilter, onClear, onRetry, onRetryEmployees, onAssetAction, onDuplicate,
 }) {
-  const hasRows = !loading && !error && assets.length > 0;
+  const pagination = usePagination(assets);
+  const hasRows = !loading && !error && pagination.rows.length > 0;
   const columns = ['Serial number', 'Asset name', 'Category', 'Status', 'Assigned employee', 'Actions'];
 
   return (
@@ -164,7 +167,18 @@ export function AssetTable({
       aria-labelledby="page-title"
       className="scroll-mt-6 overflow-hidden rounded-xl border bg-card shadow-xs"
     >
-      <AssetFilters filters={filters} categories={categories} onChange={onFilter} onClear={onClear} />
+      <AssetFilters
+        filters={filters}
+        categories={categories}
+        onChange={(key, value) => {
+          pagination.setPage(1);
+          onFilter(key, value);
+        }}
+        onClear={() => {
+          pagination.setPage(1);
+          onClear();
+        }}
+      />
 
       {employeeError && !error && (
         <div role="alert" className="mx-5 mb-4 flex flex-wrap items-center gap-2 rounded-lg border bg-muted px-3 py-2 text-sm text-destructive sm:mx-6">
@@ -183,15 +197,22 @@ export function AssetTable({
               ))}
             </TableRow>
           </TableHeader>
-          {hasRows && <AssetRows assets={assets} employeeNames={employeeNames} onAssetAction={onAssetAction} />}
+          {hasRows && (
+            <AssetRows
+              assets={pagination.rows}
+              employeeNames={employeeNames}
+              onAssetAction={onAssetAction}
+              onDuplicate={onDuplicate}
+            />
+          )}
         </Table>
 
         {!hasRows && <InventoryMessage total={total} loading={loading} error={error} onRetry={onRetry} />}
       </div>
 
-      <p aria-live="polite" className="px-5 py-3.5 text-xs font-medium text-muted-foreground tabular-nums sm:px-6">
-        {loading || error ? 'Asset count unavailable' : `Showing ${assets.length} of ${total} ${total === 1 ? 'asset' : 'assets'}`}
-      </p>
+      {!loading && !error && (
+        <ListPagination pagination={pagination} count={assets.length} total={total} singular="asset" plural="assets" />
+      )}
     </section>
   );
 }

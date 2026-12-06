@@ -1,5 +1,6 @@
 ﻿import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
+import { toast } from 'sonner';
 import { AssetActionDialog } from '@/components/asset-action-dialog';
 import { AssetTable } from '@/components/asset-table';
 import { DashboardShell } from '@/components/dashboard-shell';
@@ -118,6 +119,16 @@ export function Workspace() {
     }
   }, [route.page]);
 
+  async function duplicateAsset(id) {
+    try {
+      const duplicate = await api.duplicateAsset(id);
+      inventory.saveRecord(duplicate);
+      toast.success('Asset duplicated', { description: `${duplicate.serial_number} ? Available` });
+    } catch (error) {
+      toast.error('Could not duplicate asset', { description: error.message });
+    }
+  }
+
   function openAssetAction(assetId, action, trigger) {
     if (action === 'history') {
       window.location.hash = hrefFor('asset-history', assetId);
@@ -177,6 +188,7 @@ export function Workspace() {
               onRetry={inventory.retry}
               onRetryEmployees={directory.retry}
               onAssetAction={openAssetAction}
+              onDuplicate={duplicateAsset}
             />
           </>
         );

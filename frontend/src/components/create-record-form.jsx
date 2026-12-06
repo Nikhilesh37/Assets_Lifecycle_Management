@@ -3,9 +3,49 @@ import { ArrowRight, Check, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+function RecordField({ field, value, error, saving, onChange }) {
+  const { key, label, options, placeholder, ...inputProps } = field;
+  const id = `record-${key}`;
+  const errorId = `${id}-error`;
+  const accessProps = {
+    id,
+    'aria-invalid': Boolean(error),
+    'aria-describedby': error ? errorId : undefined,
+  };
+
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor={id} className="text-sm font-semibold">{label}</label>
+      {options ? (
+        <Select value={value} onValueChange={onChange} disabled={saving || options.length === 0}>
+          <SelectTrigger {...accessProps} aria-required="true">
+            <SelectValue data-slot="select-value" placeholder={placeholder} />
+          </SelectTrigger>
+          <SelectContent>
+            {options.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      ) : (
+        <Input
+          {...inputProps}
+          {...accessProps}
+          name={key}
+          placeholder={placeholder}
+          value={value}
+          required
+          disabled={saving}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+      {error && <p id={errorId} className="text-sm text-destructive">{error}</p>}
+    </div>
+  );
+}
 
 export function CreateRecordForm({
-  title, noun, fields, validate, save, onCreated, getName, conflictField, listHref, listLabel,
+  title, noun, fields, validate, save, onCreated, getName, conflictField, listHref, listLabel, disabled = false,
 }) {
   const emptyForm = Object.fromEntries(fields.map(({ key }) => [key, '']));
   const [form, setForm] = useState(emptyForm);
@@ -16,7 +56,7 @@ export function CreateRecordForm({
 
   async function submit(event) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || disabled) return;
 
     const { values, errors: validationErrors } = validate(form, event.currentTarget);
     setErrors(validationErrors);
@@ -25,7 +65,7 @@ export function CreateRecordForm({
     const firstInvalid = Object.keys(validationErrors)[0];
 
     if (firstInvalid) {
-      event.currentTarget.elements.namedItem(firstInvalid)?.focus();
+      event.currentTarget.querySelector(`#record-${firstInvalid}`)?.focus();
       return;
     }
 
@@ -58,25 +98,18 @@ export function CreateRecordForm({
     <section aria-labelledby="record-details" className="rounded-xl border bg-card p-5 shadow-xs sm:p-7">
       <h2 id="record-details" className="font-display text-2xl tracking-tight">{title}</h2>
       <form noValidate onSubmit={submit} className="mt-5 grid gap-4">
-        {fields.map(({ key, label, ...inputProps }) => (
-          <div key={key} className="grid gap-1.5">
-            <label htmlFor={`record-${key}`} className="text-sm font-semibold">{label}</label>
-            <Input
-              {...inputProps}
-              id={`record-${key}`}
-              name={key}
-              value={form[key]}
-              required
-              disabled={saving}
-              aria-invalid={Boolean(errors[key])}
-              aria-describedby={errors[key] ? `record-${key}-error` : undefined}
-              onChange={(event) => {
-                setForm({ ...form, [key]: event.target.value });
-                if (errors[key]) setErrors({ ...errors, [key]: undefined });
-              }}
-            />
-            {errors[key] && <p id={`record-${key}-error`} className="text-sm text-destructive">{errors[key]}</p>}
-          </div>
+        {fields.map((field) => (
+          <RecordField
+            key={field.key}
+            field={field}
+            value={form[field.key]}
+            error={errors[field.key]}
+            saving={saving}
+            onChange={(value) => {
+              setForm({ ...form, [field.key]: value });
+              if (errors[field.key]) setErrors({ ...errors, [field.key]: undefined });
+            }}
+          />
         ))}
 
         {requestError && <p role="alert" className="text-sm text-destructive">{requestError}</p>}
@@ -88,7 +121,7 @@ export function CreateRecordForm({
         )}
 
         <div className="mt-2 flex flex-wrap items-center gap-2 border-t pt-4">
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" disabled={saving || disabled}>
             {saving && <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true" />}
             {saving ? 'Creating...' : `Create ${noun.toLowerCase()}`}
           </Button>

@@ -8,7 +8,7 @@ export const assetStatuses = {
 export const assetFields = [
   { key: 'name', label: 'Asset name', maxLength: 150, placeholder: 'e.g. Dell Latitude 5450' },
   { key: 'serial_number', label: 'Serial number', maxLength: 128, placeholder: 'e.g. DL-00482' },
-  { key: 'category', label: 'Category', maxLength: 100, placeholder: 'e.g. Laptops' },
+  { key: 'category', label: 'Category', maxLength: 100, placeholder: 'Select a category' },
 ];
 
 export function prepareAsset(form) {
