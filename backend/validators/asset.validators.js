@@ -1,0 +1,34 @@
+import { z } from 'zod';
+import { AssetStatus } from '../domain/asset-status.js';
+
+const maxId = 4294967295;
+const category = z.string().trim().min(1).max(100);
+const notes = z.string().trim().min(1).max(2000).optional();
+
+export const assetParams = z.object({
+  id: z.string().regex(/^[1-9][0-9]*$/).transform(Number).pipe(z.number().int().max(maxId)),
+});
+
+export const assetFilters = z.strictObject({
+  status: z.enum(AssetStatus).optional(),
+  category: category.optional(),
+});
+
+export const assetBody = z.strictObject({
+  name: z.string().trim().min(1).max(150),
+  serial_number: z.string().trim().min(1).max(128),
+  category,
+});
+
+export const assignBody = z.strictObject({
+  employee_id: z.number().int().positive().max(maxId),
+  confirm_same_category: z.boolean().optional(),
+  notes,
+});
+
+export const returnBody = z.strictObject({
+  condition: z.enum(['GOOD', 'DAMAGED']),
+  notes,
+});
+
+export const lifecycleBody = z.strictObject({ notes }).default({});
