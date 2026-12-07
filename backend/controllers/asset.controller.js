@@ -2,7 +2,6 @@ import { ASSET_CATEGORIES } from '../domain/asset-category.js';
 import {
   changeAssetLifecycle,
   createAsset,
-  duplicateAsset,
   getAsset,
   listAssetHistory,
   listAssets,
@@ -32,13 +31,6 @@ export async function getAssetById(request, response) {
 
 export async function postAsset(request, response) {
   const asset = await createAsset(assetBody.parse(request.body));
-
-  response.status(201).location(`/api/assets/${asset.id}`).json(asset);
-}
-
-export async function postDuplicateAsset(request, response) {
-  const { id } = assetParams.parse(request.params);
-  const asset = await duplicateAsset(id);
 
   response.status(201).location(`/api/assets/${asset.id}`).json(asset);
 }

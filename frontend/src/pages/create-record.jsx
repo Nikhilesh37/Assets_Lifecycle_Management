@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Box, UsersRound } from 'lucide-react';
 import { AssetStatusBadge } from '@/components/asset-status-badge';
 import { CreateRecordForm } from '@/components/create-record-form';
@@ -7,21 +7,50 @@ import { api } from '@/services/api';
 import { assetFields, prepareAsset } from '@/utils/assets';
 import { hrefFor } from '@/utils/navigation';
 
+function employeeNameInputError(name) {
+  return /\p{N}/u.test(name) ? 'Full name cannot contain numbers.' : undefined;
+}
+
+// Match the employee API so form feedback and server validation accept the same addresses.
+const employeeEmailPattern = /^(?=[^@]{1,64}@)[a-z0-9_+'-]+(?:\.[a-z0-9_+'-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
+
+function employeeEmailError(input) {
+  const email = input.trim();
+
+  if (!email) return 'Email address is required.';
+  if (email.length > 254) return 'Email address must be 254 characters or fewer.';
+  if (!employeeEmailPattern.test(email)) return 'Enter a valid email address.';
+}
+
 const employeeFields = [
-  { key: 'full_name', label: 'Full name', type: 'text', maxLength: 150, autoComplete: 'name', placeholder: 'e.g. Avery Morgan' },
-  { key: 'email', label: 'Email address', type: 'email', maxLength: 254, autoComplete: 'email', placeholder: 'e.g. avery@example.com' },
+  {
+    key: 'full_name',
+    label: 'Full name',
+    type: 'text',
+    maxLength: 150,
+    autoComplete: 'name',
+    placeholder: 'e.g. Avery Morgan',
+    validateInput: employeeNameInputError,
+  },
+  {
+    key: 'email',
+    label: 'Email address',
+    type: 'email',
+    autoComplete: 'email',
+    placeholder: 'e.g. avery@example.com',
+    validateBlur: employeeEmailError,
+  },
 ];
 
-function validateEmployee(form, nativeForm) {
+function validateEmployee(form) {
   const values = { full_name: form.full_name.trim(), email: form.email.trim() };
   const errors = {};
 
-  if (!values.full_name) errors.full_name = 'Full name is required.';
-  if (!values.email) {
-    errors.email = 'Email address is required.';
-  } else if (nativeForm.elements.namedItem('email').validity.typeMismatch) {
-    errors.email = 'Enter a valid email address.';
-  }
+  const nameError = values.full_name ? employeeNameInputError(values.full_name) : 'Full name is required.';
+  if (nameError) errors.full_name = nameError;
+
+  const emailError = employeeEmailError(values.email);
+  if (emailError) errors.email = emailError;
 
   return { values, errors };
 }
@@ -93,7 +122,7 @@ export function CreateAssetPage({ onCreated }) {
         />
         <FormAside title="Initial status" icon={Box}>
           <AssetStatusBadge status="AVAILABLE" />
-          <p>Use the equipment’s unique serial number. The asset can be assigned from its inventory row after creation.</p>
+          <p>Use the equipment?s unique serial number. The asset can be assigned from its inventory row after creation.</p>
         </FormAside>
       </div>
     </>

@@ -129,7 +129,7 @@ function InventoryMessage({ total, loading, error, onRetry }) {
   );
 }
 
-function AssetRows({ assets, employeeNames, onAssetAction, onDuplicate }) {
+function AssetRows({ assets, employeeNames, onAssetAction }) {
   return (
     <TableBody>
       {assets.map((asset) => (
@@ -146,7 +146,7 @@ function AssetRows({ assets, employeeNames, onAssetAction, onDuplicate }) {
             <Assignee id={asset.assigned_employee_id} employeeNames={employeeNames} />
           </TableCell>
           <TableCell className="pr-6 text-right">
-            <AssetRowActions asset={asset} onSelect={onAssetAction} onDuplicate={onDuplicate} />
+            <AssetRowActions asset={asset} onSelect={onAssetAction} />
           </TableCell>
         </TableRow>
       ))}
@@ -155,7 +155,7 @@ function AssetRows({ assets, employeeNames, onAssetAction, onDuplicate }) {
 }
 
 export function AssetTable({
-  assets, total, loading, error, employeeError, employeeNames, filters, categories, onFilter, onClear, onRetry, onRetryEmployees, onAssetAction, onDuplicate,
+  assets, total, loading, error, employeeError, employeeNames, filters, categories, onFilter, onClear, onRetry, onRetryEmployees, onAssetAction,
 }) {
   const pagination = usePagination(assets);
   const hasRows = !loading && !error && pagination.rows.length > 0;
@@ -202,7 +202,6 @@ export function AssetTable({
               assets={pagination.rows}
               employeeNames={employeeNames}
               onAssetAction={onAssetAction}
-              onDuplicate={onDuplicate}
             />
           )}
         </Table>

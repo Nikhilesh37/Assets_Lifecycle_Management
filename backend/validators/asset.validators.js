@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { canonicalAssetCategory } from '../domain/asset-category.js';
-import { MAX_ASSET_SERIAL_LENGTH } from '../domain/asset-serial.js';
 import { AssetStatus } from '../domain/asset-status.js';
 
 const maxId = 4294967295;
@@ -28,7 +27,7 @@ export const assetFilters = z.strictObject({
 
 export const assetBody = z.strictObject({
   name: z.string().trim().min(1).max(150),
-  serial_number: z.string().trim().min(1).max(MAX_ASSET_SERIAL_LENGTH),
+  serial_number: z.string().trim().min(1).max(128),
   category,
 });
 

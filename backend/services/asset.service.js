@@ -1,6 +1,5 @@
 import { pool } from '../config/db.js';
 import { assetCategoryKey, canonicalAssetCategory } from '../domain/asset-category.js';
-import { incrementAssetSerial, MAX_ASSET_SERIAL_LENGTH } from '../domain/asset-serial.js';
 import { AssetStatus } from '../domain/asset-status.js';
 import { validateAssetTransition } from './asset-lifecycle.js';
 import { ServiceError } from './service-error.js';
@@ -86,7 +85,7 @@ async function recordHistory(connection, { assetId, employeeId, eventType, fromS
 
 function throwAssetWriteError(error) {
   if (error.code === 'ER_DUP_ENTRY') {
-    throw new ServiceError('DUPLICATE_SERIAL', 'An asset with this serial number already exists.');
+    throw new ServiceError('CONFLICT', 'An asset with this serial number already exists.');
   }
 
   throw error;
@@ -131,26 +130,6 @@ export async function createAsset({ serial_number, name, category }) {
   } catch (error) {
     throwAssetWriteError(error);
   }
-}
-
-export async function duplicateAsset(id) {
-  const source = await findAsset(id);
-  const { name } = source;
-  const category = canonicalAssetCategory(source.category) ?? 'Other';
-  let serialNumber = incrementAssetSerial(source.serial_number);
-
-  while ([...serialNumber].length <= MAX_ASSET_SERIAL_LENGTH) {
-    try {
-      return await createAsset({ serial_number: serialNumber, name, category });
-    } catch (error) {
-      if (!(error instanceof ServiceError) || error.code !== 'DUPLICATE_SERIAL') throw error;
-
-      // Let the unique index arbitrate collisions, including simultaneous requests.
-      serialNumber = incrementAssetSerial(serialNumber);
-    }
-  }
-
-  throw new ServiceError('CONFLICT', 'The next serial number would exceed 128 characters.');
 }
 
 export async function updateAsset(id, { serial_number, name, category }) {

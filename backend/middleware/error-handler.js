@@ -3,7 +3,6 @@ import { ServiceError } from '../services/service-error.js';
 
 const serviceStatuses = {
   CONFLICT: 409,
-  DUPLICATE_SERIAL: 409,
   NOT_FOUND: 404,
   SAME_CATEGORY_ASSIGNMENT: 409,
 };

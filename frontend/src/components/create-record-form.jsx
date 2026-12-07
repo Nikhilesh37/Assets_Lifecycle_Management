@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-function RecordField({ field, value, error, saving, onChange }) {
-  const { key, label, options, placeholder, ...inputProps } = field;
+function RecordField({ field, value, error, saving, onChange, onValidationError }) {
+  const { key, label, options, placeholder, validateInput, validateBlur, ...inputProps } = field;
   const id = `record-${key}`;
   const errorId = `${id}-error`;
   const accessProps = {
@@ -15,11 +15,15 @@ function RecordField({ field, value, error, saving, onChange }) {
     'aria-describedby': error ? errorId : undefined,
   };
 
+  function changeValue(nextValue) {
+    onChange(nextValue, validateInput?.(nextValue));
+  }
+
   return (
     <div className="grid gap-1.5">
       <label htmlFor={id} className="text-sm font-semibold">{label}</label>
       {options ? (
-        <Select value={value} onValueChange={onChange} disabled={saving || options.length === 0}>
+        <Select value={value} onValueChange={changeValue} disabled={saving || options.length === 0}>
           <SelectTrigger {...accessProps} aria-required="true">
             <SelectValue data-slot="select-value" placeholder={placeholder} />
           </SelectTrigger>
@@ -36,10 +40,14 @@ function RecordField({ field, value, error, saving, onChange }) {
           value={value}
           required
           disabled={saving}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => changeValue(event.target.value)}
+          onBlur={(event) => {
+            const message = validateBlur?.(event.currentTarget.value);
+            if (message) onValidationError(message);
+          }}
         />
       )}
-      {error && <p id={errorId} className="text-sm text-destructive">{error}</p>}
+      {error && <p id={errorId} role="alert" className="text-sm text-destructive">{error}</p>}
     </div>
   );
 }
@@ -105,9 +113,13 @@ export function CreateRecordForm({
             value={form[field.key]}
             error={errors[field.key]}
             saving={saving}
-            onChange={(value) => {
-              setForm({ ...form, [field.key]: value });
-              if (errors[field.key]) setErrors({ ...errors, [field.key]: undefined });
+            onValidationError={(message) => setErrors((current) => ({ ...current, [field.key]: message }))}
+            onChange={(value, inputError) => {
+              if (!inputError) setForm((current) => ({ ...current, [field.key]: value }));
+              setErrors((current) => {
+                if (!inputError && !current[field.key]) return current;
+                return { ...current, [field.key]: inputError };
+              });
             }}
           />
         ))}

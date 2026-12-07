@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { Archive, CircleCheck, Copy, Ellipsis, History, Undo2, UserRoundCheck, Wrench } from 'lucide-react';
+import { useRef } from 'react';
+import { Archive, CircleCheck, Ellipsis, History, Undo2, UserRoundCheck, Wrench } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/utils/cn';
@@ -14,25 +14,13 @@ const actionIcons = {
 };
 const itemClass = 'flex items-center gap-2 rounded-sm px-2.5 py-2 text-sm font-medium outline-none data-disabled:cursor-default data-disabled:opacity-40 data-highlighted:bg-accent data-highlighted:text-accent-foreground [&_svg]:size-4';
 
-export function AssetRowActions({ asset, onSelect, onDuplicate }) {
-  const [duplicating, setDuplicating] = useState(false);
+export function AssetRowActions({ asset, onSelect }) {
   const triggerRef = useRef(null);
   const openingDialog = useRef(false);
 
   function select(action) {
     openingDialog.current = true;
     onSelect(asset.id, action, triggerRef.current);
-  }
-
-  async function duplicate() {
-    if (duplicating) return;
-    setDuplicating(true);
-
-    try {
-      await onDuplicate(asset.id);
-    } finally {
-      setDuplicating(false);
-    }
   }
 
   return (
@@ -79,10 +67,6 @@ export function AssetRowActions({ asset, onSelect, onDuplicate }) {
           })}
 
           <DropdownMenu.Separator className="my-1 h-px bg-border" />
-          <DropdownMenu.Item disabled={duplicating} onSelect={duplicate} className={itemClass}>
-            <Copy aria-hidden="true" />
-            {duplicating ? 'Duplicating...' : 'Duplicate asset'}
-          </DropdownMenu.Item>
           <DropdownMenu.Item onSelect={() => select('history')} className={itemClass}>
             <History aria-hidden="true" />
             View history

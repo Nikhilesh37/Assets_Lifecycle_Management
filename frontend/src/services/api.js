@@ -59,7 +59,6 @@ export const api = {
   listAssetCategories: (signal) => request('/assets/categories', { signal }),
   listEmployees: (signal) => request('/employees', { signal }),
   createAsset: (asset) => request('/assets', { method: 'POST', body: asset }),
-  duplicateAsset: (id) => request(`/assets/${id}/duplicate`, { method: 'POST' }),
   createEmployee: (employee) => request('/employees', { method: 'POST', body: employee }),
   getAsset: (id, signal) => request(`/assets/${id}`, { signal }),
   getAssetHistory: (id, signal) => request(`/assets/${id}/history`, { signal }),
