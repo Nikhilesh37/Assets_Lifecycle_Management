@@ -150,7 +150,7 @@ export async function updateAsset(id, { serial_number, name, category }) {
 
 async function checkAssignee(connection, asset, employeeId, confirmed) {
   const [[employee]] = await connection.execute(
-    'SELECT id, full_name FROM employees WHERE id = ? FOR SHARE',
+    'SELECT id, full_name FROM employees WHERE id = ? AND removed_at IS NULL FOR SHARE',
     [employeeId],
   );
 
@@ -213,6 +213,28 @@ export async function changeAssetLifecycle(id, action, input) {
 
     return { ...asset, status, assigned_employee_id: assignee };
   }, assignee);
+}
+
+export async function deleteAsset(id) {
+  try {
+    await withTransaction(async (connection) => {
+      // Check the current status under the same row lock used by lifecycle actions.
+      const asset = await findAsset(id, connection, true);
+
+      if (asset.status !== AssetStatus.AVAILABLE) {
+        throw new ServiceError('CONFLICT', 'Only available assets can be deleted.');
+      }
+
+      await connection.execute('DELETE FROM asset_history WHERE asset_id = ?', [id]);
+      await connection.execute('DELETE FROM assets WHERE id = ?', [id]);
+    });
+  } catch (error) {
+    if (error.code === 'ER_TABLEACCESS_DENIED_ERROR') {
+      throw new ServiceError('DELETE_UNAVAILABLE', 'Asset deletion requires database DELETE permission on assets and asset_history.');
+    }
+
+    throw error;
+  }
 }
 
 export async function listAssetHistory(id) {

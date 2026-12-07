@@ -8,6 +8,7 @@ import {
   getAssets,
   postAsset,
   putAsset,
+  removeAsset,
   repairAsset,
   retireAsset,
   returnAsset,
@@ -20,6 +21,7 @@ assetRouter.post('/', postAsset);
 assetRouter.get('/categories', getAssetCategories);
 assetRouter.get('/:id', getAssetById);
 assetRouter.put('/:id', putAsset);
+assetRouter.delete('/:id', removeAsset);
 assetRouter.get('/:id/history', getAssetHistory);
 assetRouter.post('/:id/assign', assignAsset);
 assetRouter.post('/:id/return', returnAsset);

@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import { AssetActionDialog } from '@/components/asset-action-dialog';
 import { AssetTable } from '@/components/asset-table';
 import { DashboardShell } from '@/components/dashboard-shell';
+import { DeleteAssetDialog } from '@/components/delete-asset-dialog';
 import { PageHeading } from '@/components/page-heading';
 import { Button } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/sonner';
@@ -31,27 +32,38 @@ function initialTheme() {
 function useRecords(load) {
   const [state, setState] = useState(initialLoad);
   const [requestId, setRequestId] = useState(0);
+  const pendingChanges = useRef(null);
 
   useEffect(() => {
     const controller = new AbortController();
+    const changes = new Map();
+    pendingChanges.current = changes;
 
     load(controller.signal).then(
       (records) => {
         if (controller.signal.aborted) return;
 
-        setState((current) => {
-          // Keep records created locally after an in-flight list request began.
-          const byId = new Map(current.records.map((record) => [record.id, record]));
-          records.forEach((record) => byId.set(record.id, record));
-          return { records: [...byId.values()], error: null, loading: false };
-        });
+        // Apply local writes made during the request, including deletions missing from its snapshot.
+        const byId = new Map(records.map((record) => [record.id, record]));
+        for (const [id, record] of changes) {
+          if (record === null) byId.delete(id);
+          else byId.set(id, record);
+        }
+
+        pendingChanges.current = null;
+        setState({ records: [...byId.values()], error: null, loading: false });
       },
       (error) => {
-        if (!controller.signal.aborted) setState((current) => ({ ...current, error, loading: false }));
+        if (controller.signal.aborted) return;
+        pendingChanges.current = null;
+        setState((current) => ({ ...current, error, loading: false }));
       },
     );
 
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      pendingChanges.current = null;
+    };
   }, [load, requestId]);
 
   function retry() {
@@ -60,6 +72,7 @@ function useRecords(load) {
   }
 
   function saveRecord(record) {
+    pendingChanges.current?.set(record.id, record);
     setState((current) => {
       const records = current.records.some(({ id }) => id === record.id)
         ? current.records.map((previous) => previous.id === record.id ? record : previous)
@@ -69,7 +82,12 @@ function useRecords(load) {
     });
   }
 
-  return { ...state, retry, saveRecord };
+  function removeRecord(id) {
+    pendingChanges.current?.set(id, null);
+    setState((current) => ({ ...current, records: current.records.filter((record) => record.id !== id) }));
+  }
+
+  return { ...state, retry, saveRecord, removeRecord };
 }
 
 export function Workspace() {
@@ -83,6 +101,9 @@ export function Workspace() {
   const { records: assets, loading, error } = inventory;
   const { records: employees } = directory;
   const employeeNames = useMemo(() => new Map(employees.map(({ id, full_name }) => [id, full_name])), [employees]);
+  const assignedEmployeeIds = useMemo(() => new Set(
+    assets.map(({ assigned_employee_id }) => assigned_employee_id).filter((id) => id != null),
+  ), [assets]);
   const categories = useMemo(() => getCategories(assets), [assets]);
   const visibleAssets = useMemo(() => filterAssets(assets, filters, employeeNames), [assets, filters, employeeNames]);
   const dialogAsset = activeDialog && assets.find(({ id }) => id === activeDialog.assetId);
@@ -130,9 +151,13 @@ export function Workspace() {
   async function refreshAssetAfterConflict(id) {
     try {
       inventory.saveRecord(await api.getAsset(id));
-    } catch {
-      // The dialog presents the conflict. Reload the table if the single row cannot be refreshed.
-      inventory.retry();
+    } catch (error) {
+      if (error.status === 404) {
+        inventory.removeRecord(id);
+        setActiveDialog(null);
+      } else {
+        inventory.retry();
+      }
     }
   }
 
@@ -152,7 +177,18 @@ export function Workspace() {
       case 'create-employee':
         return <CreateEmployeePage onCreated={directory.saveRecord} />;
       case 'employees':
-        return <EmployeesPage employees={employees} loading={directory.loading} error={directory.error} onRetry={directory.retry} />;
+        return (
+          <EmployeesPage
+            employees={employees}
+            loading={directory.loading}
+            error={directory.error}
+            assignedEmployeeIds={assignedEmployeeIds}
+            assignmentsReady={!loading && !error}
+            onRetry={directory.retry}
+            onUpdated={directory.saveRecord}
+            onDeleted={directory.removeRecord}
+          />
+        );
       case 'asset-history':
         return <AssetHistoryPage assets={assets} assetId={route.assetId} loading={loading} error={error} onRetry={inventory.retry} />;
       case 'asset-inventory':
@@ -189,7 +225,17 @@ export function Workspace() {
     <DashboardShell page={route.page} theme={theme} onThemeChange={setTheme}>
       {renderPage()}
 
-      {dialogAsset && route.page === 'asset-inventory' && (
+      {dialogAsset && route.page === 'asset-inventory' && activeDialog.action === 'delete' && (
+        <DeleteAssetDialog
+          asset={dialogAsset}
+          onDeleted={inventory.removeRecord}
+          onConflict={refreshAssetAfterConflict}
+          onClose={() => setActiveDialog(null)}
+          onCloseAutoFocus={restoreActionFocus}
+        />
+      )}
+
+      {dialogAsset && route.page === 'asset-inventory' && activeDialog.action !== 'delete' && (
         <AssetActionDialog
           asset={dialogAsset}
           action={activeDialog.action}

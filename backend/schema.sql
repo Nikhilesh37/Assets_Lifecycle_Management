@@ -4,7 +4,13 @@ CREATE TABLE IF NOT EXISTS employees (
     email VARCHAR(254) NOT NULL,
     created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
 
-    CONSTRAINT uq_employees_email UNIQUE (email)
+    removed_at TIMESTAMP(6) NULL,
+
+    -- A removed employee keeps their audit references while releasing their email for reuse.
+    active_email VARCHAR(254) GENERATED ALWAYS AS (
+        CASE WHEN removed_at IS NULL THEN email ELSE NULL END
+    ) VIRTUAL,
+    CONSTRAINT uq_employees_active_email UNIQUE (active_email)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS assets (

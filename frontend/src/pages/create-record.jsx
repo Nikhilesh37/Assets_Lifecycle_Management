@@ -1,59 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Box, UsersRound } from 'lucide-react';
 import { AssetStatusBadge } from '@/components/asset-status-badge';
-import { CreateRecordForm } from '@/components/create-record-form';
+import { RecordForm } from '@/components/record-form';
 import { PageHeading } from '@/components/page-heading';
 import { api } from '@/services/api';
 import { assetFields, prepareAsset } from '@/utils/assets';
+import { newEmployeeFields, validateNewEmployee } from '@/utils/employees';
 import { hrefFor } from '@/utils/navigation';
-
-function employeeNameInputError(name) {
-  return /\p{N}/u.test(name) ? 'Full name cannot contain numbers.' : undefined;
-}
-
-// Match the employee API so form feedback and server validation accept the same addresses.
-const employeeEmailPattern = /^(?=[^@]{1,64}@)[a-z0-9_+'-]+(?:\.[a-z0-9_+'-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
-
-function employeeEmailError(input) {
-  const email = input.trim();
-
-  if (!email) return 'Email address is required.';
-  if (email.length > 254) return 'Email address must be 254 characters or fewer.';
-  if (!employeeEmailPattern.test(email)) return 'Enter a valid email address.';
-}
-
-const employeeFields = [
-  {
-    key: 'full_name',
-    label: 'Full name',
-    type: 'text',
-    maxLength: 150,
-    autoComplete: 'name',
-    placeholder: 'e.g. Avery Morgan',
-    validateInput: employeeNameInputError,
-  },
-  {
-    key: 'email',
-    label: 'Email address',
-    type: 'email',
-    autoComplete: 'email',
-    placeholder: 'e.g. avery@example.com',
-    validateBlur: employeeEmailError,
-  },
-];
-
-function validateEmployee(form) {
-  const values = { full_name: form.full_name.trim(), email: form.email.trim() };
-  const errors = {};
-
-  const nameError = values.full_name ? employeeNameInputError(values.full_name) : 'Full name is required.';
-  if (nameError) errors.full_name = nameError;
-
-  const emailError = employeeEmailError(values.email);
-  if (emailError) errors.email = emailError;
-
-  return { values, errors };
-}
 
 function FormAside({ title, icon: Icon, children }) {
   return (
@@ -104,7 +57,7 @@ export function CreateAssetPage({ onCreated }) {
         </div>
       )}
       <div className="grid max-w-5xl items-start gap-5 md:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-        <CreateRecordForm
+        <RecordForm
           title="Asset details"
           noun="Asset"
           fields={fields}
@@ -114,7 +67,7 @@ export function CreateAssetPage({ onCreated }) {
             return { values: asset, errors };
           }}
           save={api.createAsset}
-          onCreated={onCreated}
+          onSaved={onCreated}
           getName={(asset) => asset.name}
           conflictField="serial_number"
           listHref={hrefFor('asset-inventory')}
@@ -134,13 +87,13 @@ export function CreateEmployeePage({ onCreated }) {
     <>
       <PageHeading title="Create Employee" description="Add someone to the directory so they can receive assets." />
       <div className="grid max-w-5xl items-start gap-5 md:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-        <CreateRecordForm
+        <RecordForm
           title="Employee details"
           noun="Employee"
-          fields={employeeFields}
-          validate={validateEmployee}
+          fields={newEmployeeFields}
+          validate={validateNewEmployee}
           save={api.createEmployee}
-          onCreated={onCreated}
+          onSaved={onCreated}
           getName={(employee) => employee.full_name}
           conflictField="email"
           listHref={hrefFor('employees')}

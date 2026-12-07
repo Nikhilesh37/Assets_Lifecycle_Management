@@ -1,7 +1,9 @@
 import { Router } from 'express';
-import { getEmployees, postEmployee } from '../controllers/employee.controller.js';
+import { deleteEmployee, getEmployees, postEmployee, putEmployee } from '../controllers/employee.controller.js';
 
 export const employeeRouter = Router();
 
 employeeRouter.get('/', getEmployees);
 employeeRouter.post('/', postEmployee);
+employeeRouter.put('/:id', putEmployee);
+employeeRouter.delete('/:id', deleteEmployee);

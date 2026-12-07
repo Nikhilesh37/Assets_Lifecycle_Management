@@ -3,6 +3,8 @@ import { ServiceError } from '../services/service-error.js';
 
 const serviceStatuses = {
   CONFLICT: 409,
+  DELETE_UNAVAILABLE: 503,
+  EMPLOYEE_WRITE_UNAVAILABLE: 503,
   NOT_FOUND: 404,
   SAME_CATEGORY_ASSIGNMENT: 409,
 };
@@ -22,6 +24,7 @@ export function errorHandler(error, _request, response, next) {
   if (error instanceof ServiceError) {
     const body = { error: error.message };
     if (error.code === 'SAME_CATEGORY_ASSIGNMENT') body.code = error.code;
+    if (error.details) body.details = error.details;
 
     return response.status(serviceStatuses[error.code]).json(body);
   }

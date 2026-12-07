@@ -60,7 +60,10 @@ export const api = {
   listEmployees: (signal) => request('/employees', { signal }),
   createAsset: (asset) => request('/assets', { method: 'POST', body: asset }),
   createEmployee: (employee) => request('/employees', { method: 'POST', body: employee }),
+  updateEmployee: (id, employee) => request(`/employees/${id}`, { method: 'PUT', body: employee }),
+  deleteEmployee: (id) => request(`/employees/${id}`, { method: 'DELETE' }),
   getAsset: (id, signal) => request(`/assets/${id}`, { signal }),
+  deleteAsset: (id) => request(`/assets/${id}`, { method: 'DELETE' }),
   getAssetHistory: (id, signal) => request(`/assets/${id}/history`, { signal }),
   applyAssetAction: (id, action, input) => request(`/assets/${id}/${action}`, { method: 'POST', body: input }),
 };

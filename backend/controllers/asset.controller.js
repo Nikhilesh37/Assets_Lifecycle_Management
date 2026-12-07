@@ -2,6 +2,7 @@ import { ASSET_CATEGORIES } from '../domain/asset-category.js';
 import {
   changeAssetLifecycle,
   createAsset,
+  deleteAsset,
   getAsset,
   listAssetHistory,
   listAssets,
@@ -38,6 +39,12 @@ export async function postAsset(request, response) {
 export async function putAsset(request, response) {
   const { id } = assetParams.parse(request.params);
   response.json(await updateAsset(id, assetBody.parse(request.body)));
+}
+
+export async function removeAsset(request, response) {
+  const { id } = assetParams.parse(request.params);
+  await deleteAsset(id);
+  response.status(204).end();
 }
 
 export async function getAssetHistory(request, response) {
