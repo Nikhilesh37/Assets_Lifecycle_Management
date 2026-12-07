@@ -24,7 +24,7 @@ function RecordField({ field, value, error, saving, onChange, onValidationError 
     <div className="grid gap-1.5">
       <label htmlFor={id} className="text-sm font-semibold">{label}</label>
       {options ? (
-        <Select value={value} onValueChange={changeValue} disabled={saving || options.length === 0}>
+        <Select value={options.includes(value) ? value : ''} onValueChange={changeValue} disabled={saving || options.length === 0}>
           <SelectTrigger {...accessProps} aria-required={required}>
             <SelectValue data-slot="select-value" placeholder={placeholder} />
           </SelectTrigger>

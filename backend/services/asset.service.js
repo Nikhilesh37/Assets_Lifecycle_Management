@@ -5,6 +5,16 @@ import { validateAssetTransition } from './asset-lifecycle.js';
 import { ServiceError } from './service-error.js';
 
 const assetColumns = 'id, serial_number, name, category, status, assigned_employee_id, created_at';
+const canDeleteAsset = `(
+  assets.status = '${AssetStatus.AVAILABLE}'
+  AND EXISTS (
+    SELECT 1 FROM asset_history AS h WHERE h.asset_id = assets.id AND h.event_type = 'CREATED'
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM asset_history AS h WHERE h.asset_id = assets.id AND h.event_type <> 'CREATED'
+  )
+) AS can_delete`;
+const assetResponseColumns = `${assetColumns}, ${canDeleteAsset}`;
 
 const assignmentLockKey = "SHA2(CONCAT(DATABASE(), ':asset-lifecycle:assignment:', ?), 256)";
 
@@ -61,11 +71,16 @@ async function withTransaction(work, employeeId = null) {
 }
 
 function formatAsset(asset) {
-  return { ...asset, category: canonicalAssetCategory(asset.category) ?? asset.category };
+  return {
+    ...asset,
+    category: canonicalAssetCategory(asset.category) ?? asset.category,
+    can_delete: Boolean(asset.can_delete),
+  };
 }
 
 async function findAsset(id, connection = pool, lock = false) {
-  const sql = `SELECT ${assetColumns} FROM assets WHERE id = ?`;
+  const columns = lock ? assetColumns : assetResponseColumns;
+  const sql = `SELECT ${columns} FROM assets WHERE id = ?`;
   const [[asset]] = await connection.execute(lock ? `${sql} FOR UPDATE` : sql, [id]);
 
   if (!asset) {
@@ -94,7 +109,7 @@ function throwAssetWriteError(error) {
 export async function listAssets({ status, category }) {
   const statusFilter = status ? 'WHERE status = ?' : '';
   const [assets] = await pool.execute(
-    `SELECT ${assetColumns} FROM assets ${statusFilter} ORDER BY id`,
+    `SELECT ${assetResponseColumns} FROM assets ${statusFilter} ORDER BY id`,
     status ? [status] : [],
   );
 
@@ -211,7 +226,7 @@ export async function changeAssetLifecycle(id, action, input) {
       notes: input.notes ?? null,
     });
 
-    return { ...asset, status, assigned_employee_id: assignee };
+    return { ...asset, status, assigned_employee_id: assignee, can_delete: false };
   }, assignee);
 }
 
@@ -219,10 +234,14 @@ export async function deleteAsset(id) {
   try {
     await withTransaction(async (connection) => {
       // Check the current status under the same row lock used by lifecycle actions.
-      const asset = await findAsset(id, connection, true);
+      await findAsset(id, connection, true);
+      const [[eligibility]] = await connection.execute(
+        `SELECT ${canDeleteAsset} FROM assets WHERE id = ?`,
+        [id],
+      );
 
-      if (asset.status !== AssetStatus.AVAILABLE) {
-        throw new ServiceError('CONFLICT', 'Only available assets can be deleted.');
+      if (!eligibility.can_delete) {
+        throw new ServiceError('CONFLICT', 'Only available assets with creation-only history can be deleted.');
       }
 
       await connection.execute('DELETE FROM asset_history WHERE asset_id = ?', [id]);

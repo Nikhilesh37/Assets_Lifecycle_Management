@@ -4,6 +4,7 @@ import { AssetActionDialog } from '@/components/asset-action-dialog';
 import { AssetTable } from '@/components/asset-table';
 import { DashboardShell } from '@/components/dashboard-shell';
 import { DeleteAssetDialog } from '@/components/delete-asset-dialog';
+import { EditAssetDialog } from '@/components/edit-asset-dialog';
 import { PageHeading } from '@/components/page-heading';
 import { Button } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/sonner';
@@ -235,7 +236,16 @@ export function Workspace() {
         />
       )}
 
-      {dialogAsset && route.page === 'asset-inventory' && activeDialog.action !== 'delete' && (
+      {dialogAsset && route.page === 'asset-inventory' && activeDialog.action === 'edit' && (
+        <EditAssetDialog
+          asset={dialogAsset}
+          onSaved={inventory.saveRecord}
+          onClose={() => setActiveDialog(null)}
+          onCloseAutoFocus={restoreActionFocus}
+        />
+      )}
+
+      {dialogAsset && route.page === 'asset-inventory' && activeDialog.action !== 'delete' && activeDialog.action !== 'edit' && (
         <AssetActionDialog
           asset={dialogAsset}
           action={activeDialog.action}

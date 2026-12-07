@@ -10,7 +10,7 @@ import { api } from '@/services/api';
 export function DeleteAssetDialog({ asset, onDeleted, onConflict, onClose, onCloseAutoFocus }) {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
-  const canDelete = asset.status === 'AVAILABLE';
+  const canDelete = asset.can_delete === true;
 
   async function deleteAsset() {
     if (deleting || !canDelete) return;
@@ -47,7 +47,7 @@ export function DeleteAssetDialog({ asset, onDeleted, onConflict, onClose, onClo
 
         {(error || !canDelete) && (
           <p role="alert" className="mt-3 text-sm text-destructive">
-            {error || 'Only available assets can be deleted.'}
+            {error || 'Only available assets with creation-only history can be deleted.'}
           </p>
         )}
 

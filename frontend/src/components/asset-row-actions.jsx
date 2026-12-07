@@ -1,4 +1,4 @@
-import { Archive, CircleCheck, History, Trash2, Undo2, UserRoundCheck, Wrench } from 'lucide-react';
+import { Archive, CircleCheck, History, Pencil, Trash2, Undo2, UserRoundCheck, Wrench } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { RowActionItem, RowActionsMenu } from '@/components/row-actions-menu';
 import { canApplyAction, lifecycleActions } from '@/utils/lifecycle';
@@ -36,14 +36,21 @@ export function AssetRowActions({ asset, onSelect }) {
           })}
 
           <DropdownMenu.Separator className="my-1 h-px bg-border" />
+          <RowActionItem onSelect={() => select('edit')}>
+            <Pencil aria-hidden="true" />
+            Edit asset
+          </RowActionItem>
           <RowActionItem onSelect={() => select('history')}>
             <History aria-hidden="true" />
             View history
           </RowActionItem>
-          <RowActionItem destructive disabled={asset.status !== 'AVAILABLE'} onSelect={() => select('delete')}>
+          <RowActionItem destructive disabled={asset.can_delete !== true} onSelect={() => select('delete')}>
             <Trash2 aria-hidden="true" />
             Delete asset
           </RowActionItem>
+          {asset.status === 'AVAILABLE' && asset.can_delete === false && (
+            <p className="px-2.5 pb-1.5 text-xs text-muted-foreground">Requires creation-only history</p>
+          )}
         </>
       )}
     </RowActionsMenu>
